@@ -1,4 +1,4 @@
-use crate::adb::{new_adb_command, resolve_adb_executable, CommandResult};
+use crate::adb::{CommandResult, new_adb_command, resolve_adb_executable};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
@@ -59,12 +59,12 @@ async fn run_adb_shell(adb_path: &str, serial: &str, args: &[&str]) -> Result<St
 fn parse_prop_value(props: &str, key: &str) -> Option<String> {
     let prefix = format!("[{key}]: [");
     for line in props.lines() {
-        if let Some(rest) = line.strip_prefix(&prefix) {
-            if let Some(val) = rest.strip_suffix(']') {
-                let trimmed = val.trim();
-                if !trimmed.is_empty() {
-                    return Some(trimmed.to_string());
-                }
+        if let Some(rest) = line.strip_prefix(&prefix)
+            && let Some(val) = rest.strip_suffix(']')
+        {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
             }
         }
     }
@@ -105,10 +105,10 @@ fn parse_battery(output: &str) -> (Option<u8>, bool) {
             if v.trim() == "true" {
                 charging = true;
             }
-        } else if let Some(v) = trimmed.strip_prefix("Wireless powered:") {
-            if v.trim() == "true" {
-                charging = true;
-            }
+        } else if let Some(v) = trimmed.strip_prefix("Wireless powered:")
+            && v.trim() == "true"
+        {
+            charging = true;
         }
     }
     (level, charging)
@@ -117,22 +117,21 @@ fn parse_battery(output: &str) -> (Option<u8>, bool) {
 fn parse_wifi_ip(route_out: &str, addr_out: &str) -> Option<String> {
     for line in route_out.lines() {
         let parts: Vec<&str> = line.split_whitespace().collect();
-        if let Some(pos) = parts.iter().position(|&p| p == "src") {
-            if let Some(ip) = parts.get(pos + 1) {
-                if ip.contains('.') {
-                    return Some((*ip).to_string());
-                }
-            }
+        if let Some(pos) = parts.iter().position(|&p| p == "src")
+            && let Some(ip) = parts.get(pos + 1)
+            && ip.contains('.')
+        {
+            return Some((*ip).to_string());
         }
     }
     for line in addr_out.lines() {
         let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix("inet ") {
-            if let Some(ip_cidr) = rest.split_whitespace().next() {
-                let ip = ip_cidr.split('/').next().unwrap_or(ip_cidr);
-                if ip != "127.0.0.1" {
-                    return Some(ip.to_string());
-                }
+        if let Some(rest) = trimmed.strip_prefix("inet ")
+            && let Some(ip_cidr) = rest.split_whitespace().next()
+        {
+            let ip = ip_cidr.split('/').next().unwrap_or(ip_cidr);
+            if ip != "127.0.0.1" {
+                return Some(ip.to_string());
             }
         }
     }
@@ -148,7 +147,11 @@ pub async fn get_device_details(app: AppHandle, serial: String) -> Result<Device
         run_adb_shell(&adb_path, &serial, &["wm", "density"]),
         run_adb_shell(&adb_path, &serial, &["dumpsys", "battery"]),
         run_adb_shell(&adb_path, &serial, &["ip", "route"]),
-        run_adb_shell(&adb_path, &serial, &["ip", "-f", "inet", "addr", "show", "wlan0"]),
+        run_adb_shell(
+            &adb_path,
+            &serial,
+            &["ip", "-f", "inet", "addr", "show", "wlan0"]
+        ),
     );
 
     let props = props_res.unwrap_or_default();
@@ -165,8 +168,7 @@ pub async fn get_device_details(app: AppHandle, serial: String) -> Result<Device
         model: parse_prop_value(&props, "ro.product.model").unwrap_or_else(|| "-".into()),
         android_version: parse_prop_value(&props, "ro.build.version.release")
             .unwrap_or_else(|| "-".into()),
-        sdk_version: parse_prop_value(&props, "ro.build.version.sdk")
-            .unwrap_or_else(|| "-".into()),
+        sdk_version: parse_prop_value(&props, "ro.build.version.sdk").unwrap_or_else(|| "-".into()),
         abi: parse_prop_value(&props, "ro.product.cpu.abi").unwrap_or_else(|| "-".into()),
         resolution: parse_wm_value(&size_out, "size"),
         density: parse_wm_value(&density_out, "density"),
@@ -182,8 +184,16 @@ pub async fn get_debug_toggles(app: AppHandle, serial: String) -> Result<DebugTo
     let (_, adb_path) = resolve_adb_executable(&app);
     let (layout_res, pointer_res, touches_res, night_res, anim_res) = tokio::join!(
         run_adb_shell(&adb_path, &serial, &["getprop", "debug.layout"]),
-        run_adb_shell(&adb_path, &serial, &["settings", "get", "system", "pointer_location"]),
-        run_adb_shell(&adb_path, &serial, &["settings", "get", "system", "show_touches"]),
+        run_adb_shell(
+            &adb_path,
+            &serial,
+            &["settings", "get", "system", "pointer_location"]
+        ),
+        run_adb_shell(
+            &adb_path,
+            &serial,
+            &["settings", "get", "system", "show_touches"]
+        ),
         run_adb_shell(&adb_path, &serial, &["cmd", "uimode", "night"]),
         run_adb_shell(
             &adb_path,
@@ -203,10 +213,7 @@ pub async fn get_debug_toggles(app: AppHandle, serial: String) -> Result<DebugTo
         layout_bounds: layout_res.unwrap_or_default().eq_ignore_ascii_case("true"),
         pointer_location: pointer_res.unwrap_or_default().trim() == "1",
         show_touches: touches_res.unwrap_or_default().trim() == "1",
-        dark_mode: night_res
-            .unwrap_or_default()
-            .to_lowercase()
-            .contains("yes"),
+        dark_mode: night_res.unwrap_or_default().to_lowercase().contains("yes"),
         animation_scale: anim_clean,
     })
 }
@@ -226,11 +233,20 @@ pub async fn set_debug_toggle(
             run_adb_shell(
                 &adb_path,
                 &serial,
-                &["setprop", "debug.layout", if enabled { "true" } else { "false" }],
+                &[
+                    "setprop",
+                    "debug.layout",
+                    if enabled { "true" } else { "false" },
+                ],
             )
             .await?;
             // Poke SurfaceFlinger/ActivityManager to refresh UI bounds immediately
-            let _ = run_adb_shell(&adb_path, &serial, &["service", "call", "activity", "1599295570"]).await;
+            let _ = run_adb_shell(
+                &adb_path,
+                &serial,
+                &["service", "call", "activity", "1599295570"],
+            )
+            .await;
             if enabled {
                 "已开启布局边界（部分页面需重新绘制生效）"
             } else {
@@ -238,19 +254,53 @@ pub async fn set_debug_toggle(
             }
         }
         "pointer_location" => {
-            let v = if value == "true" || value == "1" { "1" } else { "0" };
-            run_adb_shell(&adb_path, &serial, &["settings", "put", "system", "pointer_location", v]).await?;
-            if v == "1" { "已开启指针位置" } else { "已关闭指针位置" }
+            let v = if value == "true" || value == "1" {
+                "1"
+            } else {
+                "0"
+            };
+            run_adb_shell(
+                &adb_path,
+                &serial,
+                &["settings", "put", "system", "pointer_location", v],
+            )
+            .await?;
+            if v == "1" {
+                "已开启指针位置"
+            } else {
+                "已关闭指针位置"
+            }
         }
         "show_touches" => {
-            let v = if value == "true" || value == "1" { "1" } else { "0" };
-            run_adb_shell(&adb_path, &serial, &["settings", "put", "system", "show_touches", v]).await?;
-            if v == "1" { "已开启显示触摸点" } else { "已关闭显示触摸点" }
+            let v = if value == "true" || value == "1" {
+                "1"
+            } else {
+                "0"
+            };
+            run_adb_shell(
+                &adb_path,
+                &serial,
+                &["settings", "put", "system", "show_touches", v],
+            )
+            .await?;
+            if v == "1" {
+                "已开启显示触摸点"
+            } else {
+                "已关闭显示触摸点"
+            }
         }
         "dark_mode" => {
-            let mode = if value == "true" || value == "1" { "yes" } else { "no" };
+            let mode = if value == "true" || value == "1" {
+                "yes"
+            } else {
+                "no"
+            };
             run_adb_shell(&adb_path, &serial, &["cmd", "uimode", "night", mode]).await?;
-            if mode == "yes" { "已切换为深色模式" } else { "已切换为浅色模式" }
+            if mode == "yes" {
+                "已切换为深色模式"
+            } else {
+                "已切换为浅色模式"
+            }
         }
         "animation_scale" => {
             let scale = match value.as_str() {
@@ -266,7 +316,12 @@ pub async fn set_debug_toggle(
                 "transition_animation_scale",
                 "animator_duration_scale",
             ] {
-                run_adb_shell(&adb_path, &serial, &["settings", "put", "global", setting, scale]).await?;
+                run_adb_shell(
+                    &adb_path,
+                    &serial,
+                    &["settings", "put", "global", setting, scale],
+                )
+                .await?;
             }
             return Ok(CommandResult {
                 success: true,
@@ -305,7 +360,8 @@ pub async fn run_device_action(
                     }
                 }
             }
-            let summary = found.unwrap_or_else(|| "未能解析当前前台窗口（可能处于锁屏状态）".into());
+            let summary =
+                found.unwrap_or_else(|| "未能解析当前前台窗口（可能处于锁屏状态）".into());
             Ok(CommandResult {
                 success: true,
                 message: summary.clone(),
@@ -399,7 +455,11 @@ pub async fn list_remote_files(
     } else {
         path.trim().trim_end_matches('/').to_string()
     };
-    let target = if normalized.is_empty() { "/" } else { &normalized };
+    let target = if normalized.is_empty() {
+        "/"
+    } else {
+        &normalized
+    };
 
     // Use `ls -la` with posix-quoted path
     let quoted = quote_posix_arg(target);
@@ -456,7 +516,11 @@ pub async fn list_remote_files(
         });
     }
 
-    entries.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    entries.sort_by(|a, b| {
+        b.is_dir
+            .cmp(&a.is_dir)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
     Ok(entries)
 }
 
@@ -486,7 +550,11 @@ pub async fn push_file(
 
     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    let raw = if stdout.is_empty() { stderr.clone() } else { stdout.clone() };
+    let raw = if stdout.is_empty() {
+        stderr.clone()
+    } else {
+        stdout.clone()
+    };
 
     if output.status.success() {
         Ok(CommandResult {
@@ -497,7 +565,11 @@ pub async fn push_file(
     } else {
         Ok(CommandResult {
             success: false,
-            message: if raw.is_empty() { "推送失败".into() } else { raw.clone() },
+            message: if raw.is_empty() {
+                "推送失败".into()
+            } else {
+                raw.clone()
+            },
             raw_output: raw,
         })
     }
@@ -523,7 +595,11 @@ pub async fn pull_file(
 
     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    let raw = if stdout.is_empty() { stderr.clone() } else { stdout.clone() };
+    let raw = if stdout.is_empty() {
+        stderr.clone()
+    } else {
+        stdout.clone()
+    };
 
     if output.status.success() {
         Ok(CommandResult {
@@ -534,7 +610,11 @@ pub async fn pull_file(
     } else {
         Ok(CommandResult {
             success: false,
-            message: if raw.is_empty() { "下载失败".into() } else { raw.clone() },
+            message: if raw.is_empty() {
+                "下载失败".into()
+            } else {
+                raw.clone()
+            },
             raw_output: raw,
         })
     }

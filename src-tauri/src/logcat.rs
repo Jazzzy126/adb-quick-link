@@ -1,8 +1,8 @@
-use crate::adb::{new_adb_command, resolve_adb_executable, CommandResult};
+use crate::adb::{CommandResult, new_adb_command, resolve_adb_executable};
 use serde::{Deserialize, Serialize};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -301,7 +301,10 @@ pub async fn clear_logcat_buffer(app: AppHandle, serial: String) -> Result<Comma
 }
 
 #[tauri::command]
-pub async fn list_installed_packages(app: AppHandle, serial: String) -> Result<Vec<String>, String> {
+pub async fn list_installed_packages(
+    app: AppHandle,
+    serial: String,
+) -> Result<Vec<String>, String> {
     let (_, adb_path) = resolve_adb_executable(&app);
     let output = new_adb_command(&adb_path)
         .args(["-s", serial.trim(), "shell", "pm", "list", "packages", "-3"])
@@ -317,7 +320,11 @@ pub async fn list_installed_packages(app: AppHandle, serial: String) -> Result<V
     let stdout = String::from_utf8_lossy(&output.stdout);
     let mut packages: Vec<String> = stdout
         .lines()
-        .filter_map(|line| line.trim().strip_prefix("package:").map(|s| s.trim().to_string()))
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("package:")
+                .map(|s| s.trim().to_string())
+        })
         .filter(|s| !s.is_empty())
         .collect();
     packages.sort();

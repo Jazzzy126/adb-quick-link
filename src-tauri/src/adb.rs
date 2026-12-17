@@ -100,7 +100,11 @@ pub fn new_adb_command(adb_path: &str) -> Command {
 }
 
 async fn probe_adb_version(adb_path: &str) -> Option<String> {
-    let output = new_adb_command(adb_path).arg("version").output().await.ok()?;
+    let output = new_adb_command(adb_path)
+        .arg("version")
+        .output()
+        .await
+        .ok()?;
     if !output.status.success() {
         return None;
     }
@@ -199,8 +203,8 @@ pub async fn update_platform_tools(
 
     let total = resp.content_length();
     let zip_path = parent_dir.join("platform-tools-download.zip");
-    let mut file = std::fs::File::create(&zip_path)
-        .map_err(|e| format!("创建临时压缩包失败: {e}"))?;
+    let mut file =
+        std::fs::File::create(&zip_path).map_err(|e| format!("创建临时压缩包失败: {e}"))?;
 
     let mut downloaded: u64 = 0;
     let mut stream = resp.bytes_stream();
@@ -213,12 +217,24 @@ pub async fn update_platform_tools(
         downloaded += bytes.len() as u64;
         if downloaded - last_emit >= 256 * 1024 || total.is_some_and(|t| downloaded >= t) {
             last_emit = downloaded;
-            emit_progress(&app, "downloading", downloaded, total, "正在下载 platform-tools...");
+            emit_progress(
+                &app,
+                "downloading",
+                downloaded,
+                total,
+                "正在下载 platform-tools...",
+            );
         }
     }
     drop(file);
 
-    emit_progress(&app, "extracting", downloaded, total, "正在停止旧版 ADB 并解压...");
+    emit_progress(
+        &app,
+        "extracting",
+        downloaded,
+        total,
+        "正在停止旧版 ADB 并解压...",
+    );
 
     // Stop any running managed adb server so adb.exe is not locked on Windows
     let managed_bin = managed_dir.join(adb_binary_name());
@@ -244,8 +260,9 @@ pub async fn update_platform_tools(
 
 fn extract_platform_tools_zip(zip_path: &Path, target_dir: &Path) -> Result<(), String> {
     if target_dir.exists() {
-        std::fs::remove_dir_all(target_dir)
-            .map_err(|e| format!("清理旧版 platform-tools 失败（请确认无程序占用 adb.exe）: {e}"))?;
+        std::fs::remove_dir_all(target_dir).map_err(|e| {
+            format!("清理旧版 platform-tools 失败（请确认无程序占用 adb.exe）: {e}")
+        })?;
     }
     std::fs::create_dir_all(target_dir).map_err(|e| format!("创建目标目录失败: {e}"))?;
 
@@ -261,32 +278,28 @@ fn extract_platform_tools_zip(zip_path: &Path, target_dir: &Path) -> Result<(), 
         };
 
         // Strip leading "platform-tools/" prefix if present
-        let rel_path = enclosed
-            .strip_prefix("platform-tools")
-            .unwrap_or(&enclosed);
+        let rel_path = enclosed.strip_prefix("platform-tools").unwrap_or(&enclosed);
         if rel_path.as_os_str().is_empty() {
             continue;
         }
 
         let out_path = target_dir.join(rel_path);
         if entry.is_dir() {
-            std::fs::create_dir_all(&out_path)
-                .map_err(|e| format!("创建子目录失败: {e}"))?;
+            std::fs::create_dir_all(&out_path).map_err(|e| format!("创建子目录失败: {e}"))?;
         } else {
             if let Some(parent) = out_path.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| format!("创建父目录失败: {e}"))?;
+                std::fs::create_dir_all(parent).map_err(|e| format!("创建父目录失败: {e}"))?;
             }
-            let mut out_file = std::fs::File::create(&out_path)
-                .map_err(|e| format!("创建文件失败: {e}"))?;
-            std::io::copy(&mut entry, &mut out_file)
-                .map_err(|e| format!("解压文件失败: {e}"))?;
+            let mut out_file =
+                std::fs::File::create(&out_path).map_err(|e| format!("创建文件失败: {e}"))?;
+            std::io::copy(&mut entry, &mut out_file).map_err(|e| format!("解压文件失败: {e}"))?;
 
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
                 if let Some(mode) = entry.unix_mode() {
-                    let _ = std::fs::set_permissions(&out_path, std::fs::Permissions::from_mode(mode));
+                    let _ =
+                        std::fs::set_permissions(&out_path, std::fs::Permissions::from_mode(mode));
                 }
             }
         }
@@ -355,11 +368,7 @@ pub async fn list_devices(app: AppHandle) -> Result<Vec<AdbDevice>, String> {
                 tokens[idx].to_string(),
                 &tokens[idx + 1..],
             ),
-            _ => (
-                tokens[0].to_string(),
-                tokens[1].to_string(),
-                &tokens[2..],
-            ),
+            _ => (tokens[0].to_string(), tokens[1].to_string(), &tokens[2..]),
         };
 
         let mut model = None;
@@ -493,7 +502,8 @@ fn translate_install_error(raw: &str) -> String {
     } else if raw.contains("INSTALL_FAILED_INSUFFICIENT_STORAGE") {
         "设备存储空间不足，请清理空间后重试".to_string()
     } else if raw.contains("INSTALL_FAILED_USER_RESTRICTED") {
-        "安装被手机系统拦截：请在手机「开发者选项」中开启「USB 安装 / 允许通过 ADB 安装应用」".to_string()
+        "安装被手机系统拦截：请在手机「开发者选项」中开启「USB 安装 / 允许通过 ADB 安装应用」"
+            .to_string()
     } else if raw.contains("INSTALL_PARSE_FAILED") {
         "APK 文件解析失败，请检查安装包是否完整".to_string()
     } else if raw.is_empty() {

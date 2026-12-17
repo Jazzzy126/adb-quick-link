@@ -74,11 +74,7 @@ fn handle_mdns_event(app: &AppHandle, state: &SharedMdns, kind: &str, event: Ser
     match event {
         ServiceEvent::ServiceResolved(info) => {
             let fullname = info.get_fullname().to_string();
-            let instance_name = fullname
-                .split('.')
-                .next()
-                .unwrap_or(&fullname)
-                .to_string();
+            let instance_name = fullname.split('.').next().unwrap_or(&fullname).to_string();
             let port = info.get_port();
 
             // Prefer IPv4 address for reliable adb pair/connect
@@ -108,15 +104,13 @@ fn handle_mdns_event(app: &AppHandle, state: &SharedMdns, kind: &str, event: Ser
                 let mut guard = state.lock().unwrap();
                 guard.devices.insert(fullname, device);
 
-                if kind == "pairing" {
-                    if let Some(qr) = &guard.active_qr {
-                        if instance_name == qr.service_name
-                            || instance_name.starts_with(&qr.service_name)
-                        {
-                            qr_match = Some((address.clone(), qr.password.clone()));
-                            guard.active_qr = None;
-                        }
-                    }
+                if kind == "pairing"
+                    && let Some(qr) = &guard.active_qr
+                    && (instance_name == qr.service_name
+                        || instance_name.starts_with(&qr.service_name))
+                {
+                    qr_match = Some((address.clone(), qr.password.clone()));
+                    guard.active_qr = None;
                 }
 
                 let mut list: Vec<_> = guard.devices.values().cloned().collect();

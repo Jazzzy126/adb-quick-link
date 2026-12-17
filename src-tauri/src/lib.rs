@@ -3,8 +3,8 @@ mod logcat;
 mod mdns;
 mod tools;
 
-use logcat::{kill_logcat_sync, LogcatState, SharedLogcat};
-use mdns::{start_mdns_discovery, MdnsManager, SharedMdns};
+use logcat::{LogcatState, SharedLogcat, kill_logcat_sync};
+use mdns::{MdnsManager, SharedMdns, start_mdns_discovery};
 use std::sync::{Arc, Mutex};
 use tauri::RunEvent;
 
