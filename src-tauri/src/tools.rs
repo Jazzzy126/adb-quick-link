@@ -7,14 +7,34 @@ use tauri::AppHandle;
 pub struct DeviceDetails {
     pub brand: String,
     pub model: String,
+    pub device_codename: String,
+    pub soc: String,
     pub android_version: String,
     pub sdk_version: String,
+    pub security_patch: String,
+    pub build_id: String,
+    pub kernel_version: String,
+    pub uptime_seconds: Option<u64>,
+    pub selinux: String,
     pub abi: String,
+    pub abi_list: String,
     pub resolution: String,
     pub density: String,
+    pub refresh_rate: Option<f32>,
     pub battery_level: Option<u8>,
     pub battery_charging: bool,
+    pub battery_charge_type: String,
+    pub battery_temp_c: Option<f32>,
+    pub battery_voltage_mv: Option<u32>,
+    pub battery_health: String,
+    pub ram_total_kb: Option<u64>,
+    pub ram_available_kb: Option<u64>,
+    pub storage_total_kb: Option<u64>,
+    pub storage_used_kb: Option<u64>,
+    pub storage_avail_kb: Option<u64>,
     pub wifi_ip: Option<String>,
+    pub wifi_ssid: Option<String>,
+    pub wifi_rssi: Option<i32>,
     pub hardware_serial: String,
 }
 
@@ -90,9 +110,23 @@ fn parse_wm_value(output: &str, label: &str) -> String {
     }
 }
 
-fn parse_battery(output: &str) -> (Option<u8>, bool) {
+struct BatteryInfo {
+    level: Option<u8>,
+    charging: bool,
+    charge_type: String,
+    temp_c: Option<f32>,
+    voltage_mv: Option<u32>,
+    health: String,
+}
+
+fn parse_battery(output: &str) -> BatteryInfo {
     let mut level: Option<u8> = None;
     let mut charging = false;
+    let mut charge_type = "未充电".to_string();
+    let mut temp_c: Option<f32> = None;
+    let mut voltage_mv: Option<u32> = None;
+    let mut health = "-".to_string();
+
     for line in output.lines() {
         let trimmed = line.trim();
         if let Some(v) = trimmed.strip_prefix("level:") {
@@ -100,18 +134,163 @@ fn parse_battery(output: &str) -> (Option<u8>, bool) {
         } else if let Some(v) = trimmed.strip_prefix("AC powered:") {
             if v.trim() == "true" {
                 charging = true;
+                charge_type = "AC 充电".to_string();
             }
         } else if let Some(v) = trimmed.strip_prefix("USB powered:") {
             if v.trim() == "true" {
                 charging = true;
+                if charge_type == "未充电" {
+                    charge_type = "USB 充电".to_string();
+                }
             }
-        } else if let Some(v) = trimmed.strip_prefix("Wireless powered:")
-            && v.trim() == "true"
-        {
-            charging = true;
+        } else if let Some(v) = trimmed.strip_prefix("Wireless powered:") {
+            if v.trim() == "true" {
+                charging = true;
+                if charge_type == "未充电" {
+                    charge_type = "无线充电".to_string();
+                }
+            }
+        } else if let Some(v) = trimmed.strip_prefix("temperature:") {
+            if let Ok(raw) = v.trim().parse::<f32>() {
+                temp_c = Some((raw / 10.0 * 10.0).round() / 10.0);
+            }
+        } else if let Some(v) = trimmed.strip_prefix("voltage:") {
+            if let Ok(raw) = v.trim().parse::<u32>() {
+                voltage_mv = Some(if raw > 100_000 { raw / 1000 } else { raw });
+            }
+        } else if let Some(v) = trimmed.strip_prefix("health:") {
+            health = match v.trim() {
+                "2" => "良好",
+                "3" => "过热",
+                "4" => "损坏",
+                "5" => "过压",
+                "6" => "未知故障",
+                "7" => "过冷",
+                _ => "-",
+            }
+            .to_string();
         }
     }
-    (level, charging)
+
+    BatteryInfo {
+        level,
+        charging,
+        charge_type,
+        temp_c,
+        voltage_mv,
+        health,
+    }
+}
+
+fn parse_meminfo(output: &str) -> (Option<u64>, Option<u64>) {
+    let mut total: Option<u64> = None;
+    let mut available: Option<u64> = None;
+    let mut free: Option<u64> = None;
+
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("MemTotal:") {
+            total = rest.split_whitespace().next().and_then(|s| s.parse::<u64>().ok());
+        } else if let Some(rest) = trimmed.strip_prefix("MemAvailable:") {
+            available = rest.split_whitespace().next().and_then(|s| s.parse::<u64>().ok());
+        } else if let Some(rest) = trimmed.strip_prefix("MemFree:") {
+            free = rest.split_whitespace().next().and_then(|s| s.parse::<u64>().ok());
+        }
+    }
+
+    (total, available.or(free))
+}
+
+fn parse_df_data(output: &str) -> (Option<u64>, Option<u64>, Option<u64>) {
+    let mut last_line: Option<&str> = None;
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if !trimmed.is_empty() && !trimmed.starts_with("Filesystem") {
+            last_line = Some(trimmed);
+        }
+    }
+    let Some(line) = last_line else {
+        return (None, None, None);
+    };
+    let cols: Vec<&str> = line.split_whitespace().collect();
+    if cols.len() >= 4 {
+        let total = cols[1].parse::<u64>().ok();
+        let used = cols[2].parse::<u64>().ok();
+        let avail = cols[3].parse::<u64>().ok();
+        return (total, used, avail);
+    }
+    (None, None, None)
+}
+
+fn parse_uptime(output: &str) -> Option<u64> {
+    let first = output.split_whitespace().next()?;
+    first.parse::<f64>().ok().map(|v| v.max(0.0) as u64)
+}
+
+fn parse_wifi_status(cmd_out: &str, dumpsys_out: &str) -> (Option<String>, Option<i32>) {
+    let mut ssid: Option<String> = None;
+    let mut rssi: Option<i32> = None;
+
+    for src in [cmd_out, dumpsys_out] {
+        for line in src.lines() {
+            if ssid.is_none()
+                && let Some(idx) = line.find("SSID:")
+            {
+                let after = line[idx + 5..].trim();
+                let raw = if let Some(stripped) = after.strip_prefix('"') {
+                    stripped.split('"').next().unwrap_or("")
+                } else {
+                    after.split(',').next().unwrap_or(after).trim()
+                };
+                if !raw.is_empty() && raw != "<unknown ssid>" && raw != "null" {
+                    ssid = Some(raw.to_string());
+                }
+            }
+            if rssi.is_none()
+                && let Some(idx) = line.find("RSSI:")
+            {
+                let after = line[idx + 5..].trim();
+                let token = after
+                    .split(|c: char| c.is_whitespace() || c == ',')
+                    .next()
+                    .unwrap_or("");
+                if let Ok(val) = token.parse::<i32>()
+                    && val > -127
+                    && val < 0
+                {
+                    rssi = Some(val);
+                }
+            }
+        }
+    }
+
+    (ssid, rssi)
+}
+
+fn parse_refresh_rate(peak_out: &str, display_out: &str) -> Option<f32> {
+    for line in display_out.lines() {
+        let trimmed = line.trim();
+        if (trimmed.contains("mActiveMode") || trimmed.contains("renderFrameRate") || trimmed.contains("fps="))
+            && let Some(idx) = trimmed.find("fps=")
+        {
+            let after = &trimmed[idx + 4..];
+            let num_str: String = after
+                .chars()
+                .take_while(|c| c.is_ascii_digit() || *c == '.')
+                .collect();
+            if let Ok(fps) = num_str.parse::<f32>()
+                && (30.0..=240.0).contains(&fps)
+            {
+                return Some(fps);
+            }
+        }
+    }
+    if let Ok(peak) = peak_out.trim().parse::<f32>()
+        && (30.0..=240.0).contains(&peak)
+    {
+        return Some(peak);
+    }
+    None
 }
 
 fn parse_wifi_ip(route_out: &str, addr_out: &str) -> Option<String> {
@@ -141,17 +320,40 @@ fn parse_wifi_ip(route_out: &str, addr_out: &str) -> Option<String> {
 #[tauri::command]
 pub async fn get_device_details(app: AppHandle, serial: String) -> Result<DeviceDetails, String> {
     let (_, adb_path) = resolve_adb_executable(&app);
-    let (props_res, size_res, density_res, battery_res, route_res, addr_res) = tokio::join!(
-        run_adb_shell(&adb_path, &serial, &["getprop"]),
-        run_adb_shell(&adb_path, &serial, &["wm", "size"]),
-        run_adb_shell(&adb_path, &serial, &["wm", "density"]),
-        run_adb_shell(&adb_path, &serial, &["dumpsys", "battery"]),
-        run_adb_shell(&adb_path, &serial, &["ip", "route"]),
-        run_adb_shell(
-            &adb_path,
-            &serial,
-            &["ip", "-f", "inet", "addr", "show", "wlan0"]
-        ),
+    let (
+        (props_res, size_res, density_res, battery_res, route_res, addr_res),
+        (mem_res, df_res, uname_res, uptime_res, selinux_res, wifi_res, peak_fps_res, display_res),
+    ) = tokio::join!(
+        async {
+            tokio::join!(
+                run_adb_shell(&adb_path, &serial, &["getprop"]),
+                run_adb_shell(&adb_path, &serial, &["wm", "size"]),
+                run_adb_shell(&adb_path, &serial, &["wm", "density"]),
+                run_adb_shell(&adb_path, &serial, &["dumpsys", "battery"]),
+                run_adb_shell(&adb_path, &serial, &["ip", "route"]),
+                run_adb_shell(
+                    &adb_path,
+                    &serial,
+                    &["ip", "-f", "inet", "addr", "show", "wlan0"]
+                ),
+            )
+        },
+        async {
+            tokio::join!(
+                run_adb_shell(&adb_path, &serial, &["cat", "/proc/meminfo"]),
+                run_adb_shell(&adb_path, &serial, &["df", "-k", "/data"]),
+                run_adb_shell(&adb_path, &serial, &["uname", "-r"]),
+                run_adb_shell(&adb_path, &serial, &["cat", "/proc/uptime"]),
+                run_adb_shell(&adb_path, &serial, &["getenforce"]),
+                run_adb_shell(&adb_path, &serial, &["cmd", "wifi", "status"]),
+                run_adb_shell(
+                    &adb_path,
+                    &serial,
+                    &["settings", "get", "system", "peak_refresh_rate"]
+                ),
+                run_adb_shell(&adb_path, &serial, &["dumpsys", "display"]),
+            )
+        }
     );
 
     let props = props_res.unwrap_or_default();
@@ -161,20 +363,73 @@ pub async fn get_device_details(app: AppHandle, serial: String) -> Result<Device
     let route_out = route_res.unwrap_or_default();
     let addr_out = addr_res.unwrap_or_default();
 
-    let (battery_level, battery_charging) = parse_battery(&battery_out);
+    let mem_out = mem_res.unwrap_or_default();
+    let df_out = df_res.unwrap_or_default();
+    let uname_out = uname_res.unwrap_or_default();
+    let uptime_out = uptime_res.unwrap_or_default();
+    let selinux_out = selinux_res.unwrap_or_default();
+    let wifi_out = wifi_res.unwrap_or_default();
+    let peak_fps_out = peak_fps_res.unwrap_or_default();
+    let display_out = display_res.unwrap_or_default();
+
+    let battery = parse_battery(&battery_out);
+    let (ram_total_kb, ram_available_kb) = parse_meminfo(&mem_out);
+    let (storage_total_kb, storage_used_kb, storage_avail_kb) = parse_df_data(&df_out);
+    let (wifi_ssid, wifi_rssi) = parse_wifi_status(&wifi_out, "");
+
+    let abi = parse_prop_value(&props, "ro.product.cpu.abi").unwrap_or_else(|| "-".into());
+    let abi_list =
+        parse_prop_value(&props, "ro.product.cpu.abilist").unwrap_or_else(|| abi.clone());
+    let soc = parse_prop_value(&props, "ro.soc.model")
+        .or_else(|| parse_prop_value(&props, "ro.hardware.chipname"))
+        .or_else(|| parse_prop_value(&props, "ro.board.platform"))
+        .or_else(|| parse_prop_value(&props, "ro.hardware"))
+        .unwrap_or_else(|| "-".into());
 
     Ok(DeviceDetails {
         brand: parse_prop_value(&props, "ro.product.brand").unwrap_or_else(|| "-".into()),
         model: parse_prop_value(&props, "ro.product.model").unwrap_or_else(|| "-".into()),
+        device_codename: parse_prop_value(&props, "ro.product.device")
+            .unwrap_or_else(|| "-".into()),
+        soc,
         android_version: parse_prop_value(&props, "ro.build.version.release")
             .unwrap_or_else(|| "-".into()),
         sdk_version: parse_prop_value(&props, "ro.build.version.sdk").unwrap_or_else(|| "-".into()),
-        abi: parse_prop_value(&props, "ro.product.cpu.abi").unwrap_or_else(|| "-".into()),
+        security_patch: parse_prop_value(&props, "ro.build.version.security_patch")
+            .unwrap_or_else(|| "-".into()),
+        build_id: parse_prop_value(&props, "ro.build.display.id")
+            .or_else(|| parse_prop_value(&props, "ro.build.id"))
+            .unwrap_or_else(|| "-".into()),
+        kernel_version: if uname_out.is_empty() {
+            "-".into()
+        } else {
+            uname_out
+        },
+        uptime_seconds: parse_uptime(&uptime_out),
+        selinux: if selinux_out.is_empty() {
+            "-".into()
+        } else {
+            selinux_out
+        },
+        abi,
+        abi_list,
         resolution: parse_wm_value(&size_out, "size"),
         density: parse_wm_value(&density_out, "density"),
-        battery_level,
-        battery_charging,
+        refresh_rate: parse_refresh_rate(&peak_fps_out, &display_out),
+        battery_level: battery.level,
+        battery_charging: battery.charging,
+        battery_charge_type: battery.charge_type,
+        battery_temp_c: battery.temp_c,
+        battery_voltage_mv: battery.voltage_mv,
+        battery_health: battery.health,
+        ram_total_kb,
+        ram_available_kb,
+        storage_total_kb,
+        storage_used_kb,
+        storage_avail_kb,
         wifi_ip: parse_wifi_ip(&route_out, &addr_out),
+        wifi_ssid,
+        wifi_rssi,
         hardware_serial: parse_prop_value(&props, "ro.serialno").unwrap_or_else(|| serial.clone()),
     })
 }

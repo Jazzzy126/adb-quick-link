@@ -7,19 +7,26 @@ import {
   ArrowLeft,
   Battery,
   BatteryCharging,
+  Check,
+  Clock,
   Copy,
   Cpu,
   Download,
   File as FileIcon,
   Folder,
   FolderUp,
+  HardDrive,
   Home,
   Info,
+  Layers,
+  MemoryStick,
   MonitorSmartphone,
   Moon,
+  Network,
   Power,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   SlidersHorizontal,
   Smartphone,
   Sun,
@@ -65,6 +72,23 @@ const QUICK_DIRS = [
   { label: "Movies", path: "/sdcard/Movies" },
   { label: "SD 卡根目录", path: "/sdcard" },
 ];
+
+function formatKb(kb: number | null): string {
+  if (kb === null) return "-";
+  return formatBytes(kb * 1024);
+}
+
+function formatUptime(seconds: number | null): string {
+  if (seconds === null) return "-";
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days}天`);
+  if (hours > 0) parts.push(`${hours}小时`);
+  if (minutes > 0 || parts.length === 0) parts.push(`${minutes}分钟`);
+  return parts.join(" ");
+}
 
 /**
  * Unified device toolbox dialog providing device hardware/OS overview,
@@ -288,12 +312,32 @@ export function DeviceToolsDialog({
 
   const handleCopySummary = async () => {
     if (!details) return;
+    const ramUsedKb =
+      details.ramTotalKb !== null && details.ramAvailableKb !== null
+        ? Math.max(0, details.ramTotalKb - details.ramAvailableKb)
+        : null;
+    const batteryParts = [
+      details.batteryLevel !== null ? `${details.batteryLevel}%` : "-",
+      details.batteryChargeType,
+      details.batteryTempC !== null ? `${details.batteryTempC}°C` : null,
+      details.batteryVoltageMv !== null
+        ? `${(details.batteryVoltageMv / 1000).toFixed(2)}V`
+        : null,
+    ].filter(Boolean);
+
     const text = [
-      `品牌/型号: ${details.brand} ${details.model}`,
+      `品牌/型号: ${details.brand} ${details.model} (${details.deviceCodename})`,
+      `SoC 平台: ${details.soc}`,
       `Android: ${details.androidVersion} (SDK ${details.sdkVersion})`,
-      `CPU 架构: ${details.abi}`,
-      `屏幕: ${details.resolution} @ ${details.density} dpi`,
-      `Wi-Fi IP: ${details.wifiIp ?? "-"}`,
+      `安全补丁: ${details.securityPatch}`,
+      `构建版本: ${details.buildId}`,
+      `内核版本: ${details.kernelVersion}`,
+      `CPU 架构: ${details.abiList}`,
+      `屏幕参数: ${details.resolution} · ${details.density} dpi${details.refreshRate ? ` · ${Math.round(details.refreshRate)} Hz` : ""}`,
+      `运行内存: ${ramUsedKb !== null && details.ramTotalKb !== null ? `${formatKb(ramUsedKb)} / ${formatKb(details.ramTotalKb)}` : "-"}`,
+      `内部存储: ${details.storageUsedKb !== null && details.storageTotalKb !== null ? `${formatKb(details.storageUsedKb)} / ${formatKb(details.storageTotalKb)}` : "-"}`,
+      `电池状态: ${batteryParts.join(" · ")}`,
+      `Wi-Fi: ${details.wifiSsid ?? "未连接"}${details.wifiIp ? ` (${details.wifiIp})` : ""}`,
       `序列号: ${details.hardwareSerial}`,
     ].join("\n");
     try {
@@ -333,7 +377,7 @@ export function DeviceToolsDialog({
       iconTone="sky"
       title="设备工具箱"
       description="查看硬件与系统概览、切换常用调试开关及双向文件快传"
-      contentClassName="h-[82vh] w-[min(94vw,760px)]"
+      contentClassName="h-[84vh] w-[min(94vw,820px)]"
       headerActions={
         <Select
           value={activeSerial}
@@ -420,57 +464,228 @@ export function DeviceToolsDialog({
             </div>
 
             {details ? (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <InfoTile
-                  icon={<Smartphone size={14} className="text-status-online" />}
-                  label="设备型号"
-                  value={`${details.brand} ${details.model}`}
-                />
-                <InfoTile
-                  icon={<Info size={14} className="text-accent-cyan" />}
-                  label="系统版本"
-                  value={`Android ${details.androidVersion} (SDK ${details.sdkVersion})`}
-                />
-                <InfoTile
-                  icon={<Cpu size={14} className="text-primary" />}
-                  label="CPU 架构 (ABI)"
-                  value={details.abi}
-                  mono
-                />
-                <InfoTile
-                  icon={<MonitorSmartphone size={14} className="text-accent-cyan" />}
-                  label="分辨率 / DPI"
-                  value={`${details.resolution} · ${details.density} dpi`}
-                  mono
-                />
-                <InfoTile
-                  icon={
-                    details.batteryCharging ? (
-                      <BatteryCharging size={14} className="text-status-online" />
-                    ) : (
-                      <Battery size={14} className="text-accent-amber" />
-                    )
-                  }
-                  label="电池状态"
-                  value={
-                    details.batteryLevel !== null
-                      ? `${details.batteryLevel}%${details.batteryCharging ? "（充电中）" : ""}`
-                      : "-"
-                  }
-                />
-                <InfoTile
-                  icon={<Wifi size={14} className="text-accent-cyan" />}
-                  label="局域网 IP"
-                  value={details.wifiIp ?? "未连接 Wi-Fi"}
-                  mono
-                />
-                <InfoTile
-                  icon={<Terminal size={14} className="text-on-surface-variant" />}
-                  label="硬件序列号"
-                  value={details.hardwareSerial}
-                  mono
-                  className="sm:col-span-2"
-                />
+              <div className="space-y-4 pb-1">
+                {/* 1. 实时资源状态 */}
+                <section className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                    实时资源状态
+                  </h4>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {(() => {
+                      const pct = details.batteryLevel ?? 0;
+                      const barColor =
+                        details.batteryCharging || pct > 30
+                          ? "bg-status-online"
+                          : pct >= 15
+                            ? "bg-accent-amber"
+                            : "bg-error";
+                      const subParts = [
+                        details.batteryChargeType,
+                        details.batteryTempC !== null ? `${details.batteryTempC}°C` : null,
+                        details.batteryVoltageMv !== null
+                          ? `${(details.batteryVoltageMv / 1000).toFixed(2)}V`
+                          : null,
+                        details.batteryHealth !== "-" ? `健康: ${details.batteryHealth}` : null,
+                      ].filter(Boolean);
+
+                      return (
+                        <ResourceCard
+                          icon={
+                            details.batteryCharging ? (
+                              <BatteryCharging size={14} className="text-status-online" />
+                            ) : (
+                              <Battery size={14} className="text-on-surface-variant" />
+                            )
+                          }
+                          label="电池状态"
+                          primary={
+                            details.batteryLevel !== null ? `${details.batteryLevel}%` : "-"
+                          }
+                          percent={details.batteryLevel !== null ? pct : null}
+                          barColor={barColor}
+                          subtitle={subParts.join(" · ") || "-"}
+                        />
+                      );
+                    })()}
+
+                    {(() => {
+                      const total = details.ramTotalKb;
+                      const avail = details.ramAvailableKb;
+                      const used =
+                        total !== null && avail !== null ? Math.max(0, total - avail) : null;
+                      const pct =
+                        total && used !== null ? Math.min(100, Math.round((used / total) * 100)) : null;
+                      const barColor =
+                        pct !== null && pct >= 85
+                          ? "bg-accent-amber"
+                          : "bg-primary";
+
+                      return (
+                        <ResourceCard
+                          icon={<MemoryStick size={14} className="text-on-surface-variant" />}
+                          label="运行内存 (RAM)"
+                          primary={
+                            used !== null && total !== null
+                              ? `${formatKb(used)} / ${formatKb(total)}`
+                              : "-"
+                          }
+                          percent={pct}
+                          barColor={barColor}
+                          subtitle={
+                            avail !== null && pct !== null
+                              ? `已用 ${pct}% · 可用 ${formatKb(avail)}`
+                              : "-"
+                          }
+                        />
+                      );
+                    })()}
+
+                    {(() => {
+                      const total = details.storageTotalKb;
+                      const used = details.storageUsedKb;
+                      const avail = details.storageAvailKb;
+                      const pct =
+                        total && used !== null ? Math.min(100, Math.round((used / total) * 100)) : null;
+                      const barColor =
+                        pct !== null && pct >= 90
+                          ? "bg-error"
+                          : pct !== null && pct >= 75
+                            ? "bg-accent-amber"
+                            : "bg-primary";
+
+                      return (
+                        <ResourceCard
+                          icon={<HardDrive size={14} className="text-on-surface-variant" />}
+                          label="内部存储 (/data)"
+                          primary={
+                            used !== null && total !== null
+                              ? `${formatKb(used)} / ${formatKb(total)}`
+                              : "-"
+                          }
+                          percent={pct}
+                          barColor={barColor}
+                          subtitle={
+                            avail !== null && pct !== null
+                              ? `已用 ${pct}% · 可用 ${formatKb(avail)}`
+                              : "-"
+                          }
+                        />
+                      );
+                    })()}
+                  </div>
+                </section>
+
+                {/* 2. 硬件与显示 */}
+                <section className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                    硬件与显示
+                  </h4>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <InfoTile
+                      icon={<Smartphone size={14} className="text-on-surface-variant" />}
+                      label="品牌 / 型号"
+                      value={`${details.brand} ${details.model} (${details.deviceCodename})`}
+                    />
+                    <InfoTile
+                      icon={<Cpu size={14} className="text-on-surface-variant" />}
+                      label="SoC / 硬件平台"
+                      value={details.soc}
+                      mono
+                    />
+                    <InfoTile
+                      icon={<Layers size={14} className="text-on-surface-variant" />}
+                      label="支持 ABI 列表"
+                      value={details.abiList}
+                      mono
+                    />
+                    <InfoTile
+                      icon={<MonitorSmartphone size={14} className="text-on-surface-variant" />}
+                      label="屏幕参数"
+                      value={`${details.resolution} · ${details.density} dpi${
+                        details.refreshRate ? ` · ${Math.round(details.refreshRate)} Hz` : ""
+                      }`}
+                      mono
+                    />
+                  </div>
+                </section>
+
+                {/* 3. 系统与构建 */}
+                <section className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                    系统与构建
+                  </h4>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <InfoTile
+                      icon={<Info size={14} className="text-on-surface-variant" />}
+                      label="系统版本"
+                      value={`Android ${details.androidVersion} (SDK ${details.sdkVersion})`}
+                    />
+                    <InfoTile
+                      icon={<ShieldCheck size={14} className="text-on-surface-variant" />}
+                      label="安全补丁"
+                      value={details.securityPatch}
+                      mono
+                    />
+                    <InfoTile
+                      icon={<Terminal size={14} className="text-on-surface-variant" />}
+                      label="构建版本号"
+                      value={details.buildId}
+                      mono
+                    />
+                    <InfoTile
+                      icon={<Cpu size={14} className="text-on-surface-variant" />}
+                      label="内核版本"
+                      value={details.kernelVersion}
+                      mono
+                    />
+                    <InfoTile
+                      icon={<Clock size={14} className="text-on-surface-variant" />}
+                      label="开机运行时长"
+                      value={formatUptime(details.uptimeSeconds)}
+                    />
+                    <InfoTile
+                      icon={<ShieldCheck size={14} className="text-on-surface-variant" />}
+                      label="SELinux 状态"
+                      value={details.selinux}
+                      mono
+                    />
+                  </div>
+                </section>
+
+                {/* 4. 网络与标识 */}
+                <section className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+                    网络与标识
+                  </h4>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <InfoTile
+                      icon={<Wifi size={14} className="text-on-surface-variant" />}
+                      label="Wi-Fi 网络"
+                      value={
+                        details.wifiSsid
+                          ? `${details.wifiSsid}${
+                              details.wifiRssi !== null ? ` (${details.wifiRssi} dBm)` : ""
+                            }`
+                          : "未连接"
+                      }
+                    />
+                    <InfoTile
+                      icon={<Network size={14} className="text-on-surface-variant" />}
+                      label="局域网 IP"
+                      value={details.wifiIp ?? "未连接 Wi-Fi"}
+                      mono
+                      copyable={Boolean(details.wifiIp)}
+                    />
+                    <InfoTile
+                      icon={<Terminal size={14} className="text-on-surface-variant" />}
+                      label="硬件序列号"
+                      value={details.hardwareSerial}
+                      mono
+                      copyable
+                      className="sm:col-span-2"
+                    />
+                  </div>
+                </section>
               </div>
             ) : (
               <div className="flex flex-1 items-center justify-center rounded-lg border border-outline-variant bg-surface-container-low/60 dark:bg-surface-container-high/50 p-6 text-[13px] text-on-surface-variant">
@@ -560,7 +775,7 @@ export function DeviceToolsDialog({
                   loading={busyDebugKey === "foreground_activity"}
                   onClick={() => handleAction("foreground_activity")}
                 >
-                  <MonitorSmartphone size={13} className="text-accent-cyan" />
+                  <MonitorSmartphone size={13} className="text-on-surface-variant" />
                   当前前台页面
                 </Button>
                 <Button
@@ -569,7 +784,7 @@ export function DeviceToolsDialog({
                   loading={busyDebugKey === "wakeup"}
                   onClick={() => handleAction("wakeup")}
                 >
-                  <Sun size={13} className="text-accent-amber" />
+                  <Sun size={13} className="text-on-surface-variant" />
                   唤醒屏幕
                 </Button>
                 <Button
@@ -578,7 +793,7 @@ export function DeviceToolsDialog({
                   loading={busyDebugKey === "sleep"}
                   onClick={() => handleAction("sleep")}
                 >
-                  <Moon size={13} className="text-accent-cyan" />
+                  <Moon size={13} className="text-on-surface-variant" />
                   息屏
                 </Button>
                 <Button
@@ -605,7 +820,7 @@ export function DeviceToolsDialog({
                   loading={busyDebugKey === "restart_adb"}
                   onClick={() => handleAction("restart_adb")}
                 >
-                  <RotateCcw size={13} className="text-status-online" />
+                  <RotateCcw size={13} className="text-on-surface-variant" />
                   重启 ADB 服务
                 </Button>
                 <Button
@@ -703,14 +918,14 @@ export function DeviceToolsDialog({
                           onClick={() => fetchFiles(activeSerial, entry.path)}
                           className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left text-on-surface hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
                         >
-                          <Folder size={14} className="shrink-0 text-accent-amber" />
+                          <Folder size={14} className="shrink-0 text-on-surface-variant" />
                           <span className="truncate font-mono text-[13px]">
                             {entry.name}/
                           </span>
                         </button>
                       ) : (
                         <div className="flex min-w-0 flex-1 items-center gap-2 text-on-surface">
-                          <FileIcon size={14} className="shrink-0 text-accent-cyan" />
+                          <FileIcon size={14} className="shrink-0 text-on-surface-variant" />
                           <span className="truncate font-mono text-[13px]">
                             {entry.name}
                           </span>
@@ -749,19 +964,84 @@ export function DeviceToolsDialog({
   );
 }
 
+function ResourceCard({
+  icon,
+  label,
+  primary,
+  percent,
+  barColor,
+  subtitle,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  primary: string;
+  percent: number | null;
+  barColor: string;
+  subtitle: string;
+}) {
+  return (
+    <div className="rounded-lg border border-outline-variant bg-surface-container-low dark:bg-surface-container-high px-3.5 py-2.5 flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2 text-xs text-on-surface-variant">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {icon}
+          <span className="truncate">{label}</span>
+        </div>
+        {percent !== null && (
+          <span className="font-mono text-[11px] font-semibold text-on-surface tabular-nums shrink-0">
+            {percent}%
+          </span>
+        )}
+      </div>
+      <div
+        className="truncate font-mono text-[13px] font-semibold text-on-surface tabular-nums"
+        title={primary}
+      >
+        {primary}
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-highest">
+        <div
+          className={cn("h-full rounded-full transition-all duration-300", barColor)}
+          style={{ width: `${percent ?? 0}%` }}
+        />
+      </div>
+      <div
+        className="truncate text-[11px] text-on-surface-variant"
+        title={subtitle}
+      >
+        {subtitle}
+      </div>
+    </div>
+  );
+}
+
 function InfoTile({
   icon,
   label,
   value,
   mono = false,
+  copyable = false,
   className,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   mono?: boolean;
+  copyable?: boolean;
   className?: string;
 }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      toast.success(`已复制${label}`);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      toast.error("复制失败");
+    }
+  };
+
   return (
     <div
       className={cn(
@@ -769,9 +1049,26 @@ function InfoTile({
         className
       )}
     >
-      <div className="flex items-center gap-1.5 text-xs text-on-surface-variant">
-        {icon}
-        <span>{label}</span>
+      <div className="flex items-center justify-between gap-2 text-xs text-on-surface-variant">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {icon}
+          <span className="truncate">{label}</span>
+        </div>
+        {copyable && (
+          <button
+            type="button"
+            data-icon-btn=""
+            onClick={handleCopy}
+            aria-label={`复制${label}`}
+            className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-on-surface-variant hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            {copied ? (
+              <Check size={12} className="animate-ui-check-pop text-status-online" />
+            ) : (
+              <Copy size={12} />
+            )}
+          </button>
+        )}
       </div>
       <div
         className={cn(

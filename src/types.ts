@@ -84,14 +84,34 @@ export interface LogcatStatusEvent {
 export interface DeviceDetails {
   brand: string;
   model: string;
+  deviceCodename: string;
+  soc: string;
   androidVersion: string;
   sdkVersion: string;
+  securityPatch: string;
+  buildId: string;
+  kernelVersion: string;
+  uptimeSeconds: number | null;
+  selinux: string;
   abi: string;
+  abiList: string;
   resolution: string;
   density: string;
+  refreshRate: number | null;
   batteryLevel: number | null;
   batteryCharging: boolean;
+  batteryChargeType: string;
+  batteryTempC: number | null;
+  batteryVoltageMv: number | null;
+  batteryHealth: string;
+  ramTotalKb: number | null;
+  ramAvailableKb: number | null;
+  storageTotalKb: number | null;
+  storageUsedKb: number | null;
+  storageAvailKb: number | null;
   wifiIp: string | null;
+  wifiSsid: string | null;
+  wifiRssi: number | null;
   hardwareSerial: string;
 }
 
