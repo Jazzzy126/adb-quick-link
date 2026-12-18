@@ -109,7 +109,27 @@ async fn probe_adb_version(adb_path: &str) -> Option<String> {
         return None;
     }
     let text = String::from_utf8_lossy(&output.stdout);
-    text.lines().next().map(|s| s.trim().to_string())
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("Version ") {
+            let ver = rest.split('-').next().unwrap_or(rest).trim();
+            if !ver.is_empty() {
+                return Some(ver.to_string());
+            }
+        }
+    }
+    if let Some(first) = text.lines().next() {
+        let trimmed = first.trim();
+        if trimmed.starts_with("Android Debug Bridge version ")
+            && let Some(ver) = trimmed.split_whitespace().last()
+        {
+            return Some(ver.to_string());
+        }
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_string());
+        }
+    }
+    None
 }
 
 #[tauri::command]
