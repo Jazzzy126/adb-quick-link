@@ -1,6 +1,6 @@
 [package]
 name = "adb-quick-link"
-version = "0.2.0"
+version = "0.2.1"
 description = "ADB Quick Link - Android 无线调试与快速安装工具"
 authors = ["zheyi"]
 license = "MIT"

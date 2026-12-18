@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.1] - 2026-12-18
+
+### Added
+- 接入 Tauri v2 官方应用内自动更新（`tauri-plugin-updater` + `tauri-plugin-process`），支持启动静默检查、左侧栏手动检查与绿点提示
+- 新增应用更新弹窗（`AppUpdaterDialog`），支持展示 Release Notes、实时下载进度条与一键重启更新
+- 配置 GitHub Releases `latest.json` 更新源及 CI 自动签名发布流程
+
 ## [0.2.0] - 2026-12-18
 
 ### Added
