@@ -1,5 +1,6 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
+  ArrowUpCircle,
   Download,
   FileArchive,
   HelpCircle,
@@ -33,6 +34,8 @@ interface LeftRailProps {
   onOpenLogcat: () => void;
   onOpenGuide: () => void;
   onOpenUpdater: () => void;
+  hasAppUpdate: boolean;
+  onOpenAppUpdater: () => void;
 }
 
 const THEME_OPTIONS: Array<{
@@ -60,6 +63,8 @@ export function LeftRail({
   onOpenLogcat,
   onOpenGuide,
   onOpenUpdater,
+  hasAppUpdate,
+  onOpenAppUpdater,
 }: LeftRailProps) {
   const adbSourceLabel =
     adbStatus?.source === "managed"
@@ -96,6 +101,12 @@ export function LeftRail({
       label: "更新 ADB",
       icon: Download,
       onClick: onOpenUpdater,
+    },
+    {
+      label: "检查更新",
+      icon: ArrowUpCircle,
+      showDot: hasAppUpdate,
+      onClick: onOpenAppUpdater,
     },
   ];
 
@@ -232,14 +243,14 @@ export function LeftRail({
 
           <div className="h-px bg-outline-variant my-gutter-xs" aria-hidden="true" />
 
-          {navItems.map(({ label, icon: Icon, onClick }) => (
+          {navItems.map(({ label, icon: Icon, showDot, onClick }) => (
             <Tooltip.Root key={label}>
               <Tooltip.Trigger asChild>
                 <button
                   type="button"
                   onClick={onClick}
                   className={cn(
-                    "group h-9 w-full inline-flex items-center rounded-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    "group relative h-9 w-full inline-flex items-center rounded-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     collapsed
                       ? "justify-center gap-0 px-0"
                       : "justify-start gap-gutter-md px-gutter-md"
@@ -258,6 +269,15 @@ export function LeftRail({
                   >
                     {label}
                   </span>
+                  {showDot && (
+                    <span
+                      aria-label="有可用更新"
+                      className={cn(
+                        "w-2 h-2 rounded-full bg-status-online shrink-0",
+                        collapsed ? "absolute top-1.5 right-1.5" : "ml-auto"
+                      )}
+                    />
+                  )}
                 </button>
               </Tooltip.Trigger>
               {collapsed && (

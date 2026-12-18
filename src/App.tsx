@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
+import { check, type Update } from "@tauri-apps/plugin-updater";
 import { Toaster, toast } from "sonner";
 import {
   Cpu,
@@ -12,6 +14,7 @@ import {
   Smartphone as SmartphoneIcon,
 } from "lucide-react";
 import { AdbUpdaterDialog } from "./components/AdbUpdaterDialog";
+import { AppUpdaterDialog } from "./components/AppUpdaterDialog";
 import { ApkInstallerDialog } from "./components/ApkInstallerDialog";
 import {
   DeviceListCard,
@@ -57,6 +60,12 @@ export function App() {
   const [updatingAdb, setUpdatingAdb] = useState(false);
   const [updateProgress, setUpdateProgress] =
     useState<AdbUpdateProgress | null>(null);
+
+  const [appVersion, setAppVersion] = useState("0.2.0");
+  const [showAppUpdater, setShowAppUpdater] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   const [devices, setDevices] = useState<AdbDevice[]>([]);
   const [selectedSerials, setSelectedSerials] = useState<string[]>([]);
@@ -129,10 +138,30 @@ export function App() {
     return true;
   }, []);
 
+  const checkAppUpdate = useCallback(async (silent: boolean) => {
+    setCheckingUpdate(true);
+    if (!silent) setUpdateError(null);
+    try {
+      const result = await check();
+      setAvailableUpdate(result ?? null);
+      if (result && silent) {
+        toast.info(`发现新版本 v${result.version}，点击左侧「检查更新」即可升级`);
+      }
+    } catch (err) {
+      if (!silent) {
+        setUpdateError(String(err));
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, []);
+
   useEffect(() => {
     refreshAdbStatus();
     refreshDevices();
     regenerateQr();
+    getVersion().then(setAppVersion).catch(() => {});
+    void checkAppUpdate(true);
     invoke<DiscoveredMdnsDevice[]>("get_mdns_devices")
       .then(setMdnsDevices)
       .catch(() => {});
@@ -183,7 +212,7 @@ export function App() {
       window.clearInterval(timer);
       unlisteners.forEach((u) => u());
     };
-  }, [refreshAdbStatus, refreshDevices, regenerateQr, appendApks]);
+  }, [refreshAdbStatus, refreshDevices, regenerateQr, appendApks, checkAppUpdate]);
 
   const handleUpdateAdb = async () => {
     setUpdatingAdb(true);
@@ -537,6 +566,13 @@ export function App() {
           }}
           onOpenGuide={() => setShowGuide(true)}
           onOpenUpdater={() => setShowUpdater(true)}
+          hasAppUpdate={Boolean(availableUpdate)}
+          onOpenAppUpdater={() => {
+            setShowAppUpdater(true);
+            if (!availableUpdate && !checkingUpdate) {
+              void checkAppUpdate(false);
+            }
+          }}
         />
 
         {/* Zone 2: Center Device & Discovery Workspace */}
@@ -692,6 +728,16 @@ export function App() {
           updating={updatingAdb}
           progress={updateProgress}
           onUpdate={handleUpdateAdb}
+        />
+
+        <AppUpdaterDialog
+          open={showAppUpdater}
+          onOpenChange={setShowAppUpdater}
+          currentVersion={appVersion}
+          update={availableUpdate}
+          checking={checkingUpdate}
+          error={updateError}
+          onCheckUpdate={() => checkAppUpdate(false)}
         />
 
         <GuideDialog open={showGuide} onOpenChange={setShowGuide} />
