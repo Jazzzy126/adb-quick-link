@@ -88,9 +88,9 @@ export function ApkInstallerDialog({
             selectedDevices.map((d) => (
               <Badge key={d.serial} tone="neutral">
                 {d.isWireless ? (
-                  <Wifi size={11} className="text-accent-cyan" />
+                  <Wifi size={11} className="text-on-surface-variant" />
                 ) : (
-                  <Usb size={11} className="text-primary" />
+                  <Usb size={11} className="text-on-surface-variant" />
                 )}
                 {d.model || d.device || d.serial}
               </Badge>

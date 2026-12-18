@@ -16,10 +16,10 @@ export interface DialogShellProps {
 }
 
 const ICON_TONE_CLASSES: Record<NonNullable<DialogShellProps["iconTone"]>, string> = {
-  emerald: "bg-status-online/15 text-status-online",
-  sky: "bg-accent-cyan/15 text-accent-cyan",
-  primary: "bg-secondary-container text-on-secondary-container",
-  amber: "bg-accent-amber/15 text-accent-amber",
+  emerald: "border border-outline-variant bg-surface-container text-on-surface",
+  sky: "border border-outline-variant bg-surface-container text-on-surface",
+  primary: "border border-outline-variant bg-surface-container text-on-surface",
+  amber: "border border-outline-variant bg-surface-container text-on-surface",
 };
 
 /**

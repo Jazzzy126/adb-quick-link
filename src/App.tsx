@@ -7,6 +7,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { Toaster, toast } from "sonner";
 import {
   Cpu,
+  FileArchive,
   Radio as RadioIcon,
   Smartphone as SmartphoneIcon,
 } from "lucide-react";
@@ -42,6 +43,7 @@ import "./App.css";
 export function App() {
   const { themeMode, resolvedTheme, setThemeMode } = useTheme();
   const [railCollapsed, setRailCollapsed] = useState(false);
+  const [showWirelessPair, setShowWirelessPair] = useState(false);
 
   const [adbStatus, setAdbStatus] = useState<AdbStatus | null>(null);
   const [showUpdater, setShowUpdater] = useState(false);
@@ -503,10 +505,10 @@ export function App() {
       <div
         id="app-shell"
         className={cn(
-          "min-h-screen bg-surface text-on-surface grid grid-cols-1 transition-[grid-template-columns] duration-200 ease-[cubic-bezier(0.2,0,0,1)]",
+          "min-h-screen lg:h-screen lg:overflow-hidden bg-surface text-on-surface grid grid-cols-1 transition-[grid-template-columns] duration-200 ease-[cubic-bezier(0.2,0,0,1)]",
           railCollapsed
-            ? "lg:grid-cols-[76px_minmax(0,1fr)_360px]"
-            : "lg:grid-cols-[280px_minmax(0,1fr)_360px]"
+            ? "lg:grid-cols-[68px_minmax(0,1fr)]"
+            : "lg:grid-cols-[220px_minmax(0,1fr)]"
         )}
       >
         {/* Zone 1: Left Command Rail */}
@@ -520,6 +522,7 @@ export function App() {
           themeMode={themeMode}
           onThemeModeChange={setThemeMode}
           onOpenInstaller={() => setShowInstaller(true)}
+          onOpenWirelessPair={() => setShowWirelessPair(true)}
           onOpenTools={() => {
             setToolsSerial(
               selectedDevices[0]?.serial ?? onlineDevices[0]?.serial ?? null
@@ -537,49 +540,64 @@ export function App() {
         />
 
         {/* Zone 2: Center Device & Discovery Workspace */}
-        <main className="p-section flex flex-col gap-section min-w-0">
+        <main className="min-w-0 min-h-0 lg:overflow-y-auto p-5 flex flex-col gap-5">
           {/* Live Telemetry Summary Strip */}
           <section
             aria-label="运行状态概览"
-            className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md"
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 shrink-0"
           >
-            <div className="rounded-lg bg-surface-container-lowest dark:bg-surface-container border border-outline-variant px-gutter-lg py-gutter-md flex items-center gap-gutter-md">
-              <div className="w-9 h-9 rounded-md bg-secondary-container text-primary flex items-center justify-center shrink-0">
-                <SmartphoneIcon size={18} aria-hidden="true" />
+            <div className="rounded-lg bg-surface-container-lowest dark:bg-surface-container border border-outline-variant px-4 py-3 flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+                <SmartphoneIcon size={16} aria-hidden="true" />
               </div>
-              <div className="flex flex-col gap-gutter-xs min-w-0">
-                <span className="text-xs font-semibold text-on-surface-variant">
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="text-xs font-medium text-on-surface-variant">
                   在线设备
                 </span>
-                <span className="text-sm font-semibold text-on-surface tabular-nums truncate">
+                <span
+                  title={deviceTransportSummary}
+                  className="text-sm font-semibold text-on-surface tabular-nums truncate"
+                >
                   {deviceTransportSummary}
                 </span>
               </div>
             </div>
 
-            <div className="rounded-lg bg-surface-container-lowest dark:bg-surface-container border border-outline-variant px-gutter-lg py-gutter-md flex items-center gap-gutter-md">
-              <div className="w-9 h-9 rounded-md bg-accent-cyan/15 text-accent-cyan flex items-center justify-center shrink-0">
-                <RadioIcon size={18} aria-hidden="true" />
+            <div className="rounded-lg bg-surface-container-lowest dark:bg-surface-container border border-outline-variant px-4 py-3 flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+                <RadioIcon size={16} aria-hidden="true" />
               </div>
-              <div className="flex flex-col gap-gutter-xs min-w-0">
-                <span className="text-xs font-semibold text-on-surface-variant">
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="text-xs font-medium text-on-surface-variant">
                   mDNS 局域网
                 </span>
-                <span className="text-sm font-semibold text-on-surface tabular-nums truncate">
-                  {mdnsConnectCount} 个可连接节点
+                <span
+                  title={`${mdnsConnectCount} 个可连接节点`}
+                  className="text-sm font-semibold text-on-surface tabular-nums truncate"
+                >
+                  {mdnsConnectCount} 个可连接
                 </span>
               </div>
             </div>
 
-            <div className="rounded-lg bg-surface-container-lowest dark:bg-surface-container border border-outline-variant px-gutter-lg py-gutter-md flex items-center gap-gutter-md">
-              <div className="w-9 h-9 rounded-md bg-accent-amber/15 text-accent-amber flex items-center justify-center shrink-0">
-                <Cpu size={18} aria-hidden="true" />
+            <div className="rounded-lg bg-surface-container-lowest dark:bg-surface-container border border-outline-variant px-4 py-3 flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+                <Cpu size={16} aria-hidden="true" />
               </div>
-              <div className="flex flex-col gap-gutter-xs min-w-0">
-                <span className="text-xs font-semibold text-on-surface-variant">
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="text-xs font-medium text-on-surface-variant">
                   ADB 引擎
                 </span>
-                <span className="text-sm font-semibold text-on-surface tabular-nums truncate">
+                <span
+                  title={
+                    adbStatus?.version
+                      ? `v${adbStatus.version} · ${adbStatus.available ? "正常" : "异常"}`
+                      : adbStatus?.available
+                        ? "已就绪"
+                        : "未安装"
+                  }
+                  className="text-sm font-semibold text-on-surface tabular-nums truncate"
+                >
                   {adbStatus?.version
                     ? `v${adbStatus.version} · ${adbStatus.available ? "正常" : "异常"}`
                     : adbStatus?.available
@@ -608,6 +626,7 @@ export function App() {
               setToolsSerial(serial);
               setShowTools(true);
             }}
+            onOpenWirelessPair={() => setShowWirelessPair(true)}
           />
 
           <MdnsDiscoveryCard
@@ -618,12 +637,14 @@ export function App() {
             onFillPairing={(address) => {
               setPairAddr(address);
               setPairTab("manual");
+              setShowWirelessPair(true);
             }}
           />
         </main>
 
-        {/* Zone 3: Right Wireless Pairing Dock */}
         <WirelessPairCard
+          open={showWirelessPair}
+          onOpenChange={setShowWirelessPair}
           tab={pairTab}
           onTabChange={setPairTab}
           qrSession={qrSession}
@@ -700,6 +721,24 @@ export function App() {
               "border border-outline-variant bg-surface-container-lowest dark:bg-surface-container text-on-surface shadow-xl",
           }}
         />
+
+        {isDragging && !showInstaller && (
+          <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-[2px] p-6 animate-ui-list-in">
+            <div className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-primary bg-surface-container-lowest dark:bg-surface-container px-10 py-8 text-center shadow-xl">
+              <div className="grid h-12 w-12 place-items-center rounded-lg border border-outline-variant bg-surface-container text-on-surface">
+                <FileArchive size={22} />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-on-surface">
+                  松开鼠标导入 APK 安装包
+                </p>
+                <p className="text-xs text-on-surface-variant">
+                  支持同时拖入多个 .apk 文件进行批量安装
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </Tooltip.Provider>
   );

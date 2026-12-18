@@ -8,6 +8,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  QrCode,
   Sun,
   Terminal,
   Wifi,
@@ -27,6 +28,7 @@ interface LeftRailProps {
   themeMode: ThemeMode;
   onThemeModeChange: (mode: ThemeMode) => void;
   onOpenInstaller: () => void;
+  onOpenWirelessPair: () => void;
   onOpenTools: () => void;
   onOpenLogcat: () => void;
   onOpenGuide: () => void;
@@ -53,6 +55,7 @@ export function LeftRail({
   themeMode,
   onThemeModeChange,
   onOpenInstaller,
+  onOpenWirelessPair,
   onOpenTools,
   onOpenLogcat,
   onOpenGuide,
@@ -70,27 +73,28 @@ export function LeftRail({
 
   const navItems = [
     {
+      label: "无线配对",
+      icon: QrCode,
+      onClick: onOpenWirelessPair,
+    },
+    {
       label: "设备工具",
       icon: Wrench,
-      iconColor: "text-accent-cyan",
       onClick: onOpenTools,
     },
     {
       label: "日志诊断",
       icon: Terminal,
-      iconColor: "text-accent-amber",
       onClick: onOpenLogcat,
     },
     {
       label: "开启引导",
       icon: HelpCircle,
-      iconColor: "text-accent-cyan",
       onClick: onOpenGuide,
     },
     {
       label: "更新 ADB",
       icon: Download,
-      iconColor: "text-primary",
       onClick: onOpenUpdater,
     },
   ];
@@ -99,11 +103,11 @@ export function LeftRail({
     <aside
       id="left-rail"
       className={cn(
-        "min-h-0 lg:min-h-screen bg-surface-container-low border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col justify-between gap-section transition-[padding] duration-200 ease-[cubic-bezier(0.2,0,0,1)]",
-        collapsed ? "p-gutter-md lg:items-center" : "p-gutter-xl"
+        "min-h-0 lg:h-screen lg:overflow-y-auto bg-surface-container-low border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col justify-between gap-4 transition-[padding] duration-200 ease-[cubic-bezier(0.2,0,0,1)]",
+        collapsed ? "p-3 lg:items-center" : "p-4"
       )}
     >
-      <div className={cn("flex flex-col gap-section", collapsed && "lg:items-center w-full")}>
+      <div className={cn("flex flex-col gap-4", collapsed && "lg:items-center w-full")}>
         {/* Brand Identity + Collapse Toggle */}
         <div className="flex flex-col gap-gutter-md w-full">
           <div
@@ -113,17 +117,17 @@ export function LeftRail({
             )}
           >
             <div className={cn("flex items-center min-w-0", collapsed ? "gap-0" : "gap-gutter-md")}>
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-accent-cyan text-on-primary flex items-center justify-center shrink-0 shadow-sm">
-                <Wifi size={20} aria-hidden="true" />
+              <div className="w-9 h-9 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-xs">
+                <Wifi size={18} aria-hidden="true" />
               </div>
               <div
                 aria-hidden={collapsed}
                 className={cn(
-                  "flex flex-col gap-gutter-xs min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)]",
+                  "flex flex-col gap-0.5 min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)]",
                   collapsed ? "max-w-0 opacity-0" : "max-w-[160px] opacity-100"
                 )}
               >
-                <h1 className="font-headline text-xl font-bold leading-7 tracking-tight text-on-surface truncate">
+                <h1 className="font-headline text-lg font-bold leading-6 tracking-tight text-on-surface truncate">
                   ADB Link
                 </h1>
                 <span
@@ -190,7 +194,7 @@ export function LeftRail({
                 type="button"
                 onClick={onOpenInstaller}
                 className={cn(
-                  "h-10 w-full inline-flex items-center justify-center rounded-md bg-gradient-to-r from-primary to-primary-container text-on-primary text-sm font-semibold shadow-sm hover:opacity-90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "h-9 w-full inline-flex items-center justify-center rounded-md bg-primary text-on-primary text-[13px] font-semibold shadow-xs hover:bg-primary/90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   collapsed ? "gap-0 px-0" : "gap-gutter-sm px-gutter-md"
                 )}
               >
@@ -228,20 +232,24 @@ export function LeftRail({
 
           <div className="h-px bg-outline-variant my-gutter-xs" aria-hidden="true" />
 
-          {navItems.map(({ label, icon: Icon, iconColor, onClick }) => (
+          {navItems.map(({ label, icon: Icon, onClick }) => (
             <Tooltip.Root key={label}>
               <Tooltip.Trigger asChild>
                 <button
                   type="button"
                   onClick={onClick}
                   className={cn(
-                    "h-10 w-full inline-flex items-center rounded-md bg-surface-container-lowest dark:bg-surface-container text-on-surface border border-outline-variant text-[13px] font-semibold hover:bg-surface-container-high cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    "group h-9 w-full inline-flex items-center rounded-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-[13px] font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     collapsed
                       ? "justify-center gap-0 px-0"
                       : "justify-start gap-gutter-md px-gutter-md"
                   )}
                 >
-                  <Icon size={16} className={cn("shrink-0", iconColor)} aria-hidden="true" />
+                  <Icon
+                    size={16}
+                    className="shrink-0 text-on-surface-variant group-hover:text-on-surface transition-colors"
+                    aria-hidden="true"
+                  />
                   <span
                     className={cn(
                       "overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)]",

@@ -12,7 +12,7 @@ export interface InputProps extends ComponentProps<"input"> {
  */
 export function Input({
   mono = false,
-  accent = "primary",
+  accent: _accent = "primary",
   invalid = false,
   className,
   ...props
@@ -25,9 +25,7 @@ export function Input({
         mono && "font-mono placeholder:font-sans tabular-nums",
         invalid
           ? "border-error focus:border-error focus:ring-error/25"
-          : accent === "sky"
-            ? "border-outline-variant focus:border-accent-cyan focus:ring-accent-cyan/25"
-            : "border-outline-variant focus:border-primary focus:ring-primary/25",
+          : "border-outline-variant focus:border-primary focus:ring-primary/20",
         className
       )}
       {...props}

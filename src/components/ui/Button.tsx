@@ -20,22 +20,22 @@ export interface ButtonProps extends ComponentProps<"button"> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-on-primary shadow-sm hover:opacity-90 disabled:bg-surface-container-high disabled:text-on-surface-variant disabled:shadow-none focus-visible:ring-primary",
+    "bg-primary text-on-primary shadow-xs hover:bg-primary/90 disabled:bg-surface-container-high disabled:text-on-surface-variant disabled:shadow-none focus-visible:ring-primary",
   info:
-    "bg-accent-cyan text-white font-semibold hover:opacity-90 focus-visible:ring-accent-cyan",
+    "bg-primary text-on-primary font-semibold shadow-xs hover:bg-primary/90 focus-visible:ring-primary",
   secondary:
-    "border border-outline-variant bg-surface-container-lowest dark:bg-surface-container text-on-surface hover:bg-surface-container-high focus-visible:ring-primary",
+    "border border-outline-variant bg-surface-container-lowest dark:bg-surface-container text-on-surface shadow-xs hover:bg-surface-container dark:hover:bg-surface-container-high focus-visible:ring-primary",
   ghost:
     "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface focus-visible:ring-primary",
   danger:
-    "border border-outline-variant bg-error-container text-on-error-container hover:opacity-90 focus-visible:ring-error",
+    "border border-error/25 bg-error-container text-on-error-container hover:bg-error hover:text-on-error focus-visible:ring-error",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-7 rounded px-2.5 text-xs gap-1.5",
-  md: "h-8 rounded-md px-3 text-[13px] gap-1.5",
-  lg: "h-9 rounded-md px-4 text-sm font-semibold gap-2",
-  icon: "h-8 w-8 rounded-md p-0",
+  sm: "h-7 px-2.5 text-xs gap-1.5",
+  md: "h-8 px-3 text-[13px] gap-1.5",
+  lg: "h-9 px-4 text-sm font-semibold gap-2",
+  icon: "h-8 w-8 p-0",
 };
 
 /**
@@ -57,7 +57,7 @@ export function Button({
       disabled={disabled || loading}
       data-icon-btn={size === "icon" ? "" : undefined}
       className={cn(
-        "inline-flex shrink-0 cursor-pointer items-center justify-center font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-55",
+        "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-55",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         className

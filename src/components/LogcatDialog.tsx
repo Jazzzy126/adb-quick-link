@@ -561,7 +561,6 @@ export function LogcatDialog({
                 size="md"
                 disabled={!activeSerial}
                 onClick={() => handleClearLogs(true)}
-                className="hover:border-accent-amber/50 hover:text-accent-amber focus-visible:ring-accent-amber"
               >
                 <Trash2 size={12} />
                 清设备缓存
@@ -625,7 +624,7 @@ export function LogcatDialog({
               data-icon-btn=""
               aria-label="清除搜索关键字"
               onClick={() => setKeyword("")}
-              className="absolute right-1.5 top-1/2 grid h-5 w-5 -translate-y-1/2 cursor-pointer place-items-center rounded text-on-surface-variant hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan"
+              className="absolute right-1.5 top-1/2 grid h-5 w-5 -translate-y-1/2 cursor-pointer place-items-center rounded text-on-surface-variant hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <X size={12} />
             </button>
@@ -657,7 +656,6 @@ export function LogcatDialog({
             size="md"
             disabled={!activeSerial}
             onClick={() => handleApplyPackagePid()}
-            className="hover:border-accent-cyan/50 hover:text-accent-cyan focus-visible:ring-accent-cyan"
           >
             <RefreshCw size={11} />
             {activePid ? `PID ${activePid}` : packageName.trim() ? "绑定 PID" : "全量"}
@@ -670,7 +668,6 @@ export function LogcatDialog({
                 size="md"
                 disabled={!activeSerial || busyAppAction !== null}
                 onClick={handleClearAppData}
-                className="text-accent-amber hover:border-accent-amber/50 focus-visible:ring-accent-amber"
               >
                 清数据
               </Button>
@@ -679,7 +676,6 @@ export function LogcatDialog({
                 size="md"
                 disabled={!activeSerial || busyAppAction !== null}
                 onClick={handleRestartApp}
-                className="text-status-online hover:border-status-online/50 focus-visible:ring-status-online"
               >
                 <RotateCcw size={11} />
                 重启应用
@@ -760,7 +756,7 @@ export function LogcatDialog({
 
         {!autoScroll && (
           <Button
-            variant="secondary"
+            variant="primary"
             size="md"
             onClick={() => {
               setAutoScroll(true);
@@ -769,7 +765,7 @@ export function LogcatDialog({
                   viewportRef.current.scrollHeight;
               }
             }}
-            className="absolute bottom-3 right-4 rounded-full border-accent-cyan/40 bg-surface-container-lowest/95 dark:bg-surface/95 text-accent-cyan shadow-lg backdrop-blur focus-visible:ring-accent-cyan"
+            className="absolute bottom-3 right-4 rounded-full shadow-md"
           >
             <ArrowDown size={13} />
             回到底部（跟随）

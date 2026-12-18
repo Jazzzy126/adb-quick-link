@@ -3,6 +3,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   Check,
   Copy,
+  QrCode,
   RefreshCw,
   Smartphone,
   Terminal,
@@ -33,6 +34,7 @@ interface DeviceListCardProps {
   onDisconnect: (serials: string[]) => void;
   onOpenLogcat: (serial: string) => void;
   onOpenTools: (serial: string) => void;
+  onOpenWirelessPair: () => void;
 }
 
 export function DeviceListCard({
@@ -47,6 +49,7 @@ export function DeviceListCard({
   onDisconnect,
   onOpenLogcat,
   onOpenTools,
+  onOpenWirelessPair,
 }: DeviceListCardProps) {
   const [copiedSerial, setCopiedSerial] = useState<string | null>(null);
 
@@ -74,14 +77,14 @@ export function DeviceListCard({
   return (
     <section
       aria-labelledby="heading-connected"
-      className="flex min-h-0 flex-1 flex-col gap-gutter-md"
+      className="flex flex-col gap-3"
     >
       <header className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div className="flex items-center gap-gutter-sm">
-          <Smartphone size={18} className="text-primary" aria-hidden="true" />
+        <div className="flex items-center gap-2">
+          <Smartphone size={16} className="text-on-surface-variant" aria-hidden="true" />
           <h2
             id="heading-connected"
-            className="font-headline text-base font-bold text-on-surface"
+            className="font-headline text-sm font-semibold text-on-surface"
           >
             已连接设备
           </h2>
@@ -154,11 +157,20 @@ export function DeviceListCard({
           </div>
           <p className="text-sm font-semibold text-on-surface">暂无已连接设备</p>
           <p className="max-w-md text-[13px] leading-relaxed text-on-surface-variant">
-            请在右侧「无线配对与连接」扫描二维码或输入 IP 配对，也可通过 USB 数据线直接连接手机。
+            点击下方按钮扫码或输入 IP 进行无线配对，也可通过 USB 数据线直接连接手机。
           </p>
+          <Button
+            variant="primary"
+            size="md"
+            onClick={onOpenWirelessPair}
+            className="mt-1"
+          >
+            <QrCode size={14} />
+            扫码 / IP 无线配对
+          </Button>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 space-y-gutter-sm overflow-y-auto pr-0.5">
+        <div className="space-y-2">
           {devices.map(({ device: d, linkedSerials }) => {
             const isSelected = selectedSerials.includes(d.serial);
             const online = d.state === "device";
@@ -169,14 +181,17 @@ export function DeviceListCard({
               <article
                 key={d.serial}
                 className={cn(
-                  "animate-ui-list-in rounded-lg border px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md transition-[colors,box-shadow] duration-150 hover:shadow-xs",
+                  "animate-ui-list-in rounded-lg border px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 transition-[colors,box-shadow] duration-150 hover:shadow-xs",
                   !online && "opacity-65",
                   isSelected && online
-                    ? "bg-secondary-container/35 dark:bg-secondary-container/25 border-primary"
+                    ? "bg-surface-container-low dark:bg-surface-container-high/50 border-primary"
                     : "bg-surface-container-lowest dark:bg-surface-container border-outline-variant hover:border-outline"
                 )}
               >
-                <div className="flex items-center gap-gutter-md min-w-0 flex-1">
+                <div
+                  onClick={() => online && onToggleDevice(d.serial)}
+                  className={cn("flex items-center gap-3 min-w-0 flex-1", online && "cursor-pointer")}
+                >
                   {online && (
                     <button
                       type="button"
@@ -184,16 +199,19 @@ export function DeviceListCard({
                       aria-checked={isSelected}
                       aria-label={`选择设备 ${deviceName}`}
                       data-icon-btn=""
-                      onClick={() => onToggleDevice(d.serial)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleDevice(d.serial);
+                      }}
                       className={cn(
-                        "w-5 h-5 rounded inline-flex items-center justify-center shrink-0 cursor-pointer border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        "w-[18px] h-[18px] rounded inline-flex items-center justify-center shrink-0 cursor-pointer border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                         isSelected
                           ? "bg-primary text-on-primary border-primary"
                           : "bg-surface-container-low dark:bg-surface-container-high border-outline-variant text-transparent hover:border-primary"
                       )}
                     >
                       <Check
-                        size={13}
+                        size={12}
                         strokeWidth={3}
                         className={cn(
                           "transition-all duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
@@ -203,23 +221,16 @@ export function DeviceListCard({
                     </button>
                   )}
 
-                  <div
-                    className={cn(
-                      "w-9 h-9 rounded-md flex items-center justify-center shrink-0 border",
-                      d.isWireless
-                        ? "bg-accent-cyan/15 border-accent-cyan/30 text-accent-cyan"
-                        : "bg-surface-container-lowest dark:bg-surface-container-high border-outline-variant text-primary"
-                    )}
-                  >
-                    {d.isWireless ? <Wifi size={17} /> : <Usb size={17} />}
+                  <div className="w-9 h-9 rounded-md flex items-center justify-center shrink-0 border border-outline-variant bg-surface-container text-on-surface-variant">
+                    {d.isWireless ? <Wifi size={16} /> : <Usb size={16} />}
                   </div>
 
-                  <div
-                    onClick={() => online && onToggleDevice(d.serial)}
-                    className={cn("flex flex-col gap-gutter-xs min-w-0 flex-1", online && "cursor-pointer")}
-                  >
-                    <div className="flex flex-wrap items-center gap-gutter-sm">
-                      <h3 className="text-sm font-semibold text-on-surface truncate">
+                  <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <h3
+                        title={deviceName}
+                        className="text-sm font-semibold text-on-surface truncate"
+                      >
                         {deviceName}
                       </h3>
                       <Badge
@@ -266,8 +277,11 @@ export function DeviceListCard({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-gutter-xs min-w-0">
-                      <span className="truncate font-mono text-xs text-on-surface-variant tabular-nums">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <span
+                        title={d.serial}
+                        className="truncate font-mono text-xs text-on-surface-variant tabular-nums"
+                      >
                         {d.serial}
                       </span>
                       <button
@@ -287,7 +301,7 @@ export function DeviceListCard({
                   </div>
                 </div>
 
-                <footer className="flex shrink-0 items-center gap-gutter-sm">
+                <footer className="flex shrink-0 items-center gap-1.5">
                   {online && (
                     <>
                       <Tooltip.Root>
@@ -298,7 +312,7 @@ export function DeviceListCard({
                             aria-label={`打开 ${d.serial} 设备工具`}
                             onClick={() => onOpenTools(d.serial)}
                           >
-                            <Wrench size={13} className="text-accent-cyan" />
+                            <Wrench size={13} className="text-on-surface-variant" />
                             工具
                           </Button>
                         </Tooltip.Trigger>
@@ -344,10 +358,9 @@ export function DeviceListCard({
                           size="md"
                           loading={busyAction === `tcpip:${d.serial}`}
                           onClick={() => onEnableTcpip(d.serial)}
-                          className="bg-secondary-container/70 border-primary/30 text-on-secondary-container hover:bg-secondary-container"
                         >
                           {busyAction !== `tcpip:${d.serial}` && (
-                            <Wifi size={13} />
+                            <Wifi size={13} className="text-on-surface-variant" />
                           )}
                           转无线
                         </Button>

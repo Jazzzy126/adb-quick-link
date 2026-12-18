@@ -1,14 +1,22 @@
 import { useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
-import { AlertCircle, Link2, QrCode, RefreshCw, Wifi } from "lucide-react";
+import {
+  AlertCircle,
+  Link2,
+  QrCode,
+  RefreshCw,
+  Wifi,
+} from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { cn } from "../lib/utils";
 import type { QrSession } from "../types";
-import { Button, Input } from "./ui";
+import { Button, DialogShell, Input } from "./ui";
 
 export type PairTab = "qr" | "manual";
 
 interface WirelessPairCardProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   tab: PairTab;
   onTabChange: (tab: PairTab) => void;
   qrSession: QrSession | null;
@@ -27,6 +35,8 @@ interface WirelessPairCardProps {
 const HOST_PORT_RE = /^[^:\s]+:\d{1,5}$/;
 
 export function WirelessPairCard({
+  open,
+  onOpenChange,
   tab,
   onTabChange,
   qrSession,
@@ -61,18 +71,15 @@ export function WirelessPairCard({
     connectAddrTrimmed.length > 0 && !HOST_PORT_RE.test(connectAddrTrimmed);
 
   return (
-    <aside className="min-h-0 lg:min-h-screen bg-surface-container-low border-t lg:border-t-0 lg:border-l border-outline-variant p-gutter-xl flex flex-col gap-gutter-lg">
-      <header className="flex flex-col gap-gutter-xs">
-        <div className="flex items-center gap-gutter-sm">
-          <Wifi size={18} className="text-primary" aria-hidden="true" />
-          <h2 className="font-headline text-base font-bold text-on-surface">
-            无线配对与连接
-          </h2>
-        </div>
-        <p className="text-[13px] text-on-surface-variant">
-          支持 Android 11+ 扫码或手动 IP
-        </p>
-      </header>
+    <DialogShell
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={<Wifi size={16} />}
+      iconTone="primary"
+      title="无线配对与连接"
+      description="支持 Android 11+ 扫码自动配对或手动 IP 连接"
+      contentClassName="w-[min(92vw,480px)] max-h-[86vh] overflow-y-auto"
+    >
 
       <Tabs.Root
         value={tab}
@@ -94,14 +101,14 @@ export function WirelessPairCard({
             value="qr"
             className="relative z-10 inline-flex cursor-pointer items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-sm rounded-md text-[13px] font-medium text-on-surface-variant transition-colors hover:text-on-surface data-[state=active]:text-on-surface data-[state=active]:font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <QrCode size={14} className="text-primary" />
+            <QrCode size={14} />
             扫码自动配对
           </Tabs.Trigger>
           <Tabs.Trigger
             value="manual"
             className="relative z-10 inline-flex cursor-pointer items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-sm rounded-md text-[13px] font-medium text-on-surface-variant transition-colors hover:text-on-surface data-[state=active]:text-on-surface data-[state=active]:font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <Link2 size={14} className="text-primary" />
+            <Link2 size={14} />
             IP / 配对码连接
           </Tabs.Trigger>
         </Tabs.List>
@@ -110,7 +117,7 @@ export function WirelessPairCard({
           value="qr"
           className="flex flex-1 flex-col justify-start focus:outline-none"
         >
-          <div className="rounded-lg bg-gradient-to-b from-secondary-container/40 to-surface-container-lowest dark:from-secondary-container/25 dark:to-surface-container border border-outline-variant p-gutter-xl flex flex-col items-center text-center gap-gutter-lg">
+          <div className="rounded-lg bg-surface-container-low dark:bg-surface-container-high/50 border border-outline-variant p-gutter-xl flex flex-col items-center text-center gap-gutter-lg">
             <div className="relative p-gutter-lg rounded-lg bg-white border border-outline-variant shadow-sm">
               <span
                 className="absolute top-2 left-2 w-3 h-3 border-t-2 border-l-2 border-primary rounded-tl-sm"
@@ -130,24 +137,23 @@ export function WirelessPairCard({
               />
               {qrSession ? (
                 <div key={qrSession.qrPayload} className="animate-ui-qr-refresh">
-                  <QRCodeSVG value={qrSession.qrPayload} size={168} />
+                  <QRCodeSVG value={qrSession.qrPayload} size={180} />
                 </div>
               ) : (
-                <div className="grid h-[168px] w-[168px] place-items-center text-xs text-slate-600">
+                <div className="grid h-[180px] w-[180px] place-items-center text-xs text-slate-600">
                   加载中...
                 </div>
               )}
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-gutter-xs">
-              <span className="px-gutter-sm py-0.5 rounded-full bg-secondary-container/70 text-on-secondary-container text-xs font-semibold">
+              <span className="px-gutter-sm py-0.5 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant text-xs font-medium">
                 1. 同 Wi-Fi
               </span>
-              <span className="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-surface-container-lowest dark:bg-surface-container-high border border-accent-cyan/40 text-on-surface text-xs font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent-cyan" aria-hidden="true" />
+              <span className="px-gutter-sm py-0.5 rounded-full bg-surface-container border border-outline-variant text-on-surface text-xs font-semibold">
                 2. 无线调试
               </span>
-              <span className="px-gutter-sm py-0.5 rounded-full bg-surface-container-low dark:bg-surface-container-high border border-outline-variant text-on-surface-variant text-xs font-semibold">
+              <span className="px-gutter-sm py-0.5 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant text-xs font-medium">
                 3. 扫码配对
               </span>
             </div>
@@ -170,7 +176,7 @@ export function WirelessPairCard({
               <RefreshCw
                 size={14}
                 className={cn(
-                  "text-primary transition-transform duration-400 ease-[cubic-bezier(0.2,0,0,1)]",
+                  "text-on-surface-variant transition-transform duration-400 ease-[cubic-bezier(0.2,0,0,1)]",
                   refreshSpin && "rotate-180"
                 )}
               />
@@ -304,6 +310,6 @@ export function WirelessPairCard({
           </form>
         </Tabs.Content>
       </Tabs.Root>
-    </aside>
+    </DialogShell>
   );
 }

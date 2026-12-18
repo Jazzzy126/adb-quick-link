@@ -11,7 +11,7 @@ export interface BadgeProps extends ComponentProps<"span"> {
 const TONE_CLASSES: Record<BadgeTone, string> = {
   success:
     "border-status-online/30 bg-status-online/12 text-emerald-700 dark:text-emerald-300",
-  info: "border-accent-cyan/30 bg-accent-cyan/12 text-cyan-800 dark:text-cyan-300",
+  info: "border-outline-variant bg-surface-container text-on-surface-variant",
   warning:
     "border-accent-amber/30 bg-accent-amber/12 text-amber-800 dark:text-amber-300",
   danger:
